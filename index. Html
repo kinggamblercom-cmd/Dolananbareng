@@ -1,0 +1,1550 @@
+```html
+<!DOCTYPE html>
+<html lang="jv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dolanan Yuk - bareng J2A</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js untuk efek suara sintesis tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Fredoka & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Variabel Tema Light & Dark */
+        :root {
+            --bg-gradient-1: #ecfdf5;
+            --bg-gradient-2: #fefce8;
+            --bg-gradient-3: #e0f2fe;
+            --card-bg: rgba(255, 255, 255, 0.92);
+            --card-border: rgba(203, 213, 225, 0.8);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --board-border: #854d0e;
+            --board-bg: #fef9c3;
+            --tile-light: #fefce8;
+            --tile-dark: #dcfce7;
+            --tile-border: rgba(133, 77, 14, 0.15);
+            --tile-num: #475569;
+            --panel-sub: #f8fafc;
+            --footer-bg: rgba(255, 255, 255, 0.9);
+        }
+
+        html.dark {
+            --bg-gradient-1: #0f172a;
+            --bg-gradient-2: #064e3b;
+            --bg-gradient-3: #1e1b4b;
+            --card-bg: rgba(30, 41, 59, 0.92);
+            --card-border: rgba(71, 85, 105, 0.7);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --board-border: #b45309;
+            --board-bg: #1e293b;
+            --tile-light: #1e293b;
+            --tile-dark: #065f46;
+            --tile-border: rgba(255, 255, 255, 0.08);
+            --tile-num: #cbd5e1;
+            --panel-sub: #0f172a;
+            --footer-bg: rgba(15, 23, 42, 0.95);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-1) 0%, var(--bg-gradient-2) 50%, var(--bg-gradient-3) 100%);
+            color: var(--text-main);
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .font-game {
+            font-family: 'Fredoka', cursive, sans-serif;
+        }
+
+        .theme-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(10px);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .theme-subpanel {
+            background: var(--panel-sub);
+            border: 1px solid var(--card-border);
+        }
+
+        /* Layer Background Logo J2A dengan Transparansi yang Bisa Diatur */
+        #j2a-bg-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.14;
+            transition: opacity 0.2s ease;
+        }
+        #j2a-bg-layer img {
+            width: min(86vw, 480px);
+            height: min(86vw, 480px);
+            object-fit: contain;
+            border-radius: 50%;
+            filter: drop-shadow(0 10px 25px rgba(0,0,0,0.25));
+        }
+
+        /* Kontainer Papan Utama agar selalu persegi & proporsional */
+        .board-wrapper {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            height: 100%;
+            max-height: calc(100dvh - 208px);
+            width: auto;
+            max-width: min(94vw, 490px);
+            margin: 0 auto;
+            border-radius: 16px;
+            box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.25), 0 0 0 4px var(--board-border);
+            background: var(--board-bg);
+            overflow: hidden;
+            transition: box-shadow 0.3s ease, background 0.3s ease;
+        }
+
+        @media (max-width: 390px) {
+            .board-wrapper {
+                max-height: calc(100dvh - 202px);
+                border-radius: 12px;
+                box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.25), 0 0 0 3px var(--board-border);
+            }
+        }
+
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+
+        .tile {
+            position: relative;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-start;
+            padding: 2px 3px;
+            font-weight: 700;
+            font-size: clamp(0.55rem, 1.8vw, 0.78rem);
+            border: 0.5px solid var(--tile-border);
+            user-select: none;
+            color: var(--tile-num);
+            transition: background-color 0.3s ease;
+        }
+
+        .tile-even { background-color: var(--tile-light); }
+        .tile-odd  { background-color: var(--tile-dark); }
+        
+        .tile-start {
+            background: linear-gradient(135deg, #34d399, #059669) !important;
+            color: #ffffff !important;
+        }
+        .tile-finish {
+            background: linear-gradient(135deg, #fbbf24, #d97706) !important;
+            color: #ffffff !important;
+        }
+
+        /* Layer SVG untuk Ular & Tangga */
+        #overlay-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Pion Pemain di Papan */
+        .player-token {
+            position: absolute;
+            width: 8.6%;
+            height: 8.6%;
+            z-index: 20;
+            transition: left 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), 
+                        top 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        transform 0.2s ease;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+        }
+
+        .player-token.hopping {
+            transform: scale(1.38) translateY(-18%);
+            z-index: 30;
+        }
+
+        /* Dadu 3D CSS */
+        .dice-scene {
+            width: 48px;
+            height: 48px;
+            perspective: 400px;
+            flex-shrink: 0;
+        }
+
+        .dice-cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .dice-cube.rolling {
+            animation: diceSpin 0.45s infinite linear;
+        }
+
+        @keyframes diceSpin {
+            0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+            50% { transform: rotateX(180deg) rotateY(270deg) rotateZ(90deg); }
+            100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(180deg); }
+        }
+
+        .dice-face {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(145deg, #ffffff, #f1f5f9);
+            border: 2px solid #cbd5e1;
+            border-radius: 11px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 6px;
+            box-shadow: inset 0 0 6px rgba(0,0,0,0.08);
+        }
+
+        .dot {
+            background-color: #1e293b;
+            border-radius: 50%;
+            width: 8px;
+            height: 8px;
+            align-self: center;
+            justify-self: center;
+        }
+
+        .face-1 .dot, .face-4 .dot { background-color: #dc2626; }
+        .face-1 .dot { width: 12px; height: 12px; }
+
+        .face-1 { transform: rotateY(0deg) translateZ(24px); }
+        .face-2 { transform: rotateY(90deg) translateZ(24px); }
+        .face-3 { transform: rotateY(180deg) translateZ(24px); }
+        .face-4 { transform: rotateY(-90deg) translateZ(24px); }
+        .face-5 { transform: rotateX(90deg) translateZ(24px); }
+        .face-6 { transform: rotateX(-90deg) translateZ(24px); }
+
+        /* Tombol Kocok Dadu */
+        .btn-roll {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 0 #92400e, 0 6px 12px rgba(217, 119, 6, 0.35);
+            transition: all 0.12s ease;
+        }
+        .btn-roll:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+        }
+        .btn-roll:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #92400e, 0 2px 5px rgba(217, 119, 6, 0.3);
+        }
+        .btn-roll:disabled {
+            background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+            box-shadow: 0 3px 0 #475569;
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+
+        /* Animasi Drawer / Modal */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.92) translateY(-8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Running Text (Marquee) Footnote */
+        .marquee-container {
+            overflow: hidden;
+            white-space: nowrap;
+            width: 100%;
+            position: relative;
+        }
+        .marquee-content {
+            display: inline-block;
+            padding-left: 100%;
+            animation: marqueeAnim 22s linear infinite;
+        }
+        .marquee-container:hover .marquee-content {
+            animation-play-state: paused;
+        }
+        @keyframes marqueeAnim {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* Custom scrollbar untuk modal pengaturan */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 99px;
+        }
+    </style>
+</head>
+<body class="select-none">
+
+    <!-- ==================== BACKGROUND LOGO J2A (TRANSPARANSI DAPAT DIATUR) ==================== -->
+    <div id="j2a-bg-layer" aria-hidden="true">
+        <img id="j2a-bg-img" alt="Background J2A" />
+    </div>
+
+    <!-- ==================== HEADER BAR ==================== -->
+    <header class="w-full max-w-[520px] mx-auto px-3 pt-1.5 pb-1 flex items-center justify-between shrink-0 z-30 relative">
+        <!-- Logo J2A & Nama Game -->
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black flex items-center justify-center shadow-md shrink-0 border-2 border-amber-400/80 overflow-hidden">
+                <img id="header-logo-img" alt="Logo J2A" class="w-full h-full object-cover" />
+            </div>
+            <div class="truncate">
+                <div class="flex items-baseline gap-1.5">
+                    <h1 class="font-game text-base sm:text-lg font-bold tracking-tight leading-none text-emerald-700 dark:text-emerald-400">
+                        Dolanan Yuk
+                    </h1>
+                    <span class="text-[11px] sm:text-xs font-extrabold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 leading-none">
+                        bareng J2A
+                    </span>
+                </div>
+                <p id="header-mode-subtitle" class="text-[10px] sm:text-[11px] font-semibold opacity-75 truncate mt-0.5">
+                    Musuh Komputer (AI)
+                </p>
+            </div>
+        </div>
+
+        <!-- Tombol Cepat: Bahasa, Light/Dark, & Opsi Pemain -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Pemilih Bahasa -->
+            <select id="lang-select" onchange="changeLanguage(this.value)" aria-label="Pilih Bahasa"
+                    class="theme-card text-[11px] font-bold px-2 py-1.5 rounded-xl shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="jv">JV</option>
+                <option value="id">ID</option>
+                <option value="en">EN</option>
+            </select>
+
+            <!-- Toggle Light / Dark Mode -->
+            <button id="btn-theme" onclick="toggleTheme()" aria-label="Ganti Tema"
+                    class="theme-card w-8 h-8 rounded-xl shadow-sm flex items-center justify-center hover:scale-105 active:scale-95 transition">
+                <span id="theme-icon" class="text-sm">🌙</span>
+            </button>
+
+            <!-- Toggle Panel Pemain & Karakter -->
+            <button id="btn-toggle-settings" onclick="toggleSettingsPanel()" 
+                    class="theme-card flex items-center gap-1 px-2.5 py-1.5 rounded-xl shadow-sm text-xs font-bold hover:scale-105 active:scale-95 transition">
+                <span>⚙️</span>
+                <span id="lbl-settings-btn" class="hidden sm:inline">Atur</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== MODAL PENGATURAN PEMAIN, FOTO & MASKOT ==================== -->
+    <div id="settings-backdrop" onclick="closeSettingsPanel()" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 transition-opacity"></div>
+    
+    <div id="settings-panel" class="hidden fixed top-12 left-1/2 -translate-x-1/2 w-[94vw] max-w-[440px] max-h-[82dvh] overflow-y-auto custom-scroll theme-card rounded-2xl shadow-2xl p-4 z-50 animate-pop">
+        <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h2 id="lbl-modal-title" class="font-game text-base font-bold flex items-center gap-1.5">
+                <span>🎮</span> Pengaturan Dolanan & Pemain
+            </h2>
+            <button onclick="closeSettingsPanel()" class="w-7 h-7 rounded-lg bg-slate-200/70 dark:bg-slate-700 flex items-center justify-center font-bold text-xs">✕</button>
+        </div>
+
+        <!-- 1. Mode Permainan -->
+        <div class="mb-3.5">
+            <label id="lbl-game-mode" class="block text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1.5">Mode Dolanan</label>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="mode-ai-btn" onclick="setGameMode('ai')" class="py-2 px-2.5 rounded-xl text-xs font-bold border-2 border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition">
+                    <span>🤖</span> <span id="lbl-mode-ai">Musuh Komputer</span>
+                </button>
+                <button id="mode-pvp-btn" onclick="setGameMode('pvp')" class="py-2 px-2.5 rounded-xl text-xs font-bold border-2 border-transparent theme-subpanel opacity-80 flex items-center justify-center gap-1.5 transition">
+                    <span>👥</span> <span id="lbl-mode-pvp">2 Wong (Lokal)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Pengaturan Transparansi Background Logo J2A -->
+        <div class="theme-subpanel rounded-xl p-3 mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+                <label for="bg-opacity-slider" id="lbl-bg-opacity" class="text-[11px] font-extrabold opacity-85 flex items-center gap-1.5">
+                    <span>🖼️</span> Transparansi Background Logo J2A
+                </label>
+                <span id="bg-opacity-val" class="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">14%</span>
+            </div>
+            <input id="bg-opacity-slider" type="range" min="0" max="60" value="14" oninput="updateBgOpacity(this.value)"
+                   class="w-full accent-emerald-600 cursor-pointer h-2 rounded-lg">
+            <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+                <span class="text-[10px] font-semibold opacity-75">Ganti Foto Logo / BG:</span>
+                <label class="cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition">
+                    <span>📁</span> <span>Pilih File Foto</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="handleCustomLogoUpload(event)">
+                </label>
+            </div>
+        </div>
+
+        <!-- 2. Kustomisasi Pemain 1 -->
+        <div class="theme-subpanel rounded-xl p-3 mb-3">
+            <div class="flex items-center justify-between mb-2">
+                <span id="lbl-p1-setup" class="text-xs font-extrabold text-red-600 dark:text-red-400">🔴 Pemain 1</span>
+                <label class="cursor-pointer inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-red-500/15 text-red-700 dark:text-red-300 hover:bg-red-500/25 transition">
+                    <span>📷</span> <span id="lbl-upload-1">Unggah Foto</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(1, event)">
+                </label>
+            </div>
+            <div class="flex items-center gap-2.5 mb-2.5">
+                <div id="preview-photo-1" class="w-11 h-11 rounded-full border-2 border-red-500 bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+                    <!-- Preview Foto / Maskot P1 -->
+                </div>
+                <input id="input-name-1" type="text" maxlength="16" value="K. Robby" oninput="updatePlayerName(1, this.value)"
+                       class="w-full px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500"
+                       placeholder="Jeneng Pemain 1">
+            </div>
+            <div class="text-[10px] font-bold opacity-70 mb-1" id="lbl-mascot-1">Pilih Maskot Pion:</div>
+            <div id="mascot-grid-1" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+
+        <!-- 3. Kustomisasi Pemain 2 / Komputer -->
+        <div class="theme-subpanel rounded-xl p-3 mb-3.5">
+            <div class="flex items-center justify-between mb-2">
+                <span id="lbl-p2-setup" class="text-xs font-extrabold text-blue-600 dark:text-blue-400">🔵 Pemain 2 / AI</span>
+                <label class="cursor-pointer inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-blue-500/15 text-blue-700 dark:text-blue-300 hover:bg-blue-500/25 transition">
+                    <span>📷</span> <span id="lbl-upload-2">Unggah Foto</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(2, event)">
+                </label>
+            </div>
+            <div class="flex items-center gap-2.5 mb-2.5">
+                <div id="preview-photo-2" class="w-11 h-11 rounded-full border-2 border-blue-500 bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+                    <!-- Preview Foto / Maskot P2 -->
+                </div>
+                <input id="input-name-2" type="text" maxlength="16" value="Komputer J2A" oninput="updatePlayerName(2, this.value)"
+                       class="w-full px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       placeholder="Jeneng Pemain 2">
+            </div>
+            <div class="text-[10px] font-bold opacity-70 mb-1" id="lbl-mascot-2">Pilih Maskot Pion:</div>
+            <div id="mascot-grid-2" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+
+        <!-- 4. Tombol Suara & Reset -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" onclick="toggleSound()" class="flex-1 py-2.5 px-3 rounded-xl theme-subpanel text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 transition">
+                <span id="sound-icon">🔊</span> <span id="lbl-sound">Swara: Urip</span>
+            </button>
+            <button onclick="resetGame(); closeSettingsPanel();" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-500/25 transition">
+                <span>🔄</span> <span id="lbl-reset">Baleni Game</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== AREA UTAMA (PAPAN + KONTROL DADU) ==================== -->
+    <main class="flex-1 w-full max-w-[520px] mx-auto px-2.5 py-1 flex flex-col justify-between items-center min-h-0 overflow-hidden z-10 relative">
+        
+        <!-- Banner Quote Petuah Jawa Singkat -->
+        <button onclick="cycleJavaQuote()" title="Klik kanggo ganti petuah Jawa"
+                class="w-full max-w-[490px] theme-card rounded-xl px-2.5 py-1 flex items-center justify-between gap-2 text-left shrink-0 hover:brightness-95 transition">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs shrink-0">📜</span>
+                <span id="hud-quote-text" class="text-[10px] sm:text-[11px] font-bold italic text-amber-800 dark:text-amber-300 truncate">
+                    “Rukun agawe santosa, crah agawe bubrah.”
+                </span>
+            </div>
+            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">Petuah ↻</span>
+        </button>
+
+        <!-- PAPAN ULAR TANGGA -->
+        <div class="flex-1 w-full flex items-center justify-center min-h-0 my-1">
+            <div class="board-wrapper" id="board-container">
+                <div class="board-grid" id="board-grid"></div>
+                <svg id="overlay-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+                
+                <!-- Pion Maskot Pemain 1 -->
+                <div id="token-1" class="player-token" style="left: 0%; top: 90%;"></div>
+                <!-- Pion Maskot Pemain 2 -->
+                <div id="token-2" class="player-token" style="left: 0%; top: 90%;"></div>
+            </div>
+        </div>
+
+        <!-- DOCK KONTROL DADU TERPADU DI BAWAH PAPAN -->
+        <div class="w-full max-w-[490px] theme-card rounded-2xl shadow-lg px-2.5 py-2 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+                
+                <!-- Status Pemain 1 -->
+                <div id="p1-card" class="flex-1 min-w-0 flex items-center gap-1.5 p-1.5 rounded-xl border-2 border-red-500 bg-red-500/10 transition-all">
+                    <div id="p1-hud-avatar" class="w-8 h-8 rounded-full border-2 border-red-500 bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                        <!-- Diisi JS (Foto atau Maskot) -->
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1">
+                            <span id="p1-turn-dot" class="w-2 h-2 rounded-full bg-red-500 animate-ping shrink-0"></span>
+                            <span id="p1-hud-name" class="text-[11px] font-extrabold truncate">K. Robby</span>
+                        </div>
+                        <div class="text-[10px] font-bold opacity-80">
+                            <span id="lbl-pos-1">Kotak</span> <span id="p1-pos" class="font-extrabold text-red-600 dark:text-red-400">1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dadu 3D & Tombol Kocok -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="dice-scene" onclick="handleRollClick()">
+                        <div class="dice-cube" id="dice-cube">
+                            <div class="dice-face face-1"><span class="dot col-start-2 row-start-2"></span></div>
+                            <div class="dice-face face-2"><span class="dot col-start-1 row-start-1"></span><span class="dot col-start-3 row-start-3"></span></div>
+                            <div class="dice-face face-3"><span class="dot col-start-1 row-start-1"></span><span class="dot col-start-2 row-start-2"></span><span class="dot col-start-3 row-start-3"></span></div>
+                            <div class="dice-face face-4"><span class="dot col-start-1 row-start-1"></span><span class="dot col-start-3 row-start-1"></span><span class="dot col-start-1 row-start-3"></span><span class="dot col-start-3 row-start-3"></span></div>
+                            <div class="dice-face face-5"><span class="dot col-start-1 row-start-1"></span><span class="dot col-start-3 row-start-1"></span><span class="dot col-start-2 row-start-2"></span><span class="dot col-start-1 row-start-3"></span><span class="dot col-start-3 row-start-3"></span></div>
+                            <div class="dice-face face-6"><span class="dot col-start-1 row-start-1"></span><span class="dot col-start-3 row-start-1"></span><span class="dot col-start-1 row-start-2"></span><span class="dot col-start-3 row-start-2"></span><span class="dot col-start-1 row-start-3"></span><span class="dot col-start-3 row-start-3"></span></div>
+                        </div>
+                    </div>
+
+                    <button id="btn-roll" onclick="handleRollClick()" class="btn-roll text-white font-game font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl tracking-wide flex flex-col items-center justify-center leading-tight min-w-[74px]">
+                        <span>🎲</span>
+                        <span id="lbl-roll-btn">KOCOK</span>
+                    </button>
+                </div>
+
+                <!-- Status Pemain 2 -->
+                <div id="p2-card" class="flex-1 min-w-0 flex items-center justify-end gap-1.5 p-1.5 rounded-xl border-2 border-transparent opacity-65 transition-all text-right">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-end gap-1">
+                            <span id="p2-hud-name" class="text-[11px] font-extrabold truncate">Komputer J2A</span>
+                            <span id="p2-turn-dot" class="hidden w-2 h-2 rounded-full bg-blue-500 animate-ping shrink-0"></span>
+                        </div>
+                        <div class="text-[10px] font-bold opacity-80">
+                            <span id="lbl-pos-2">Kotak</span> <span id="p2-pos" class="font-extrabold text-blue-600 dark:text-blue-400">1</span>
+                        </div>
+                    </div>
+                    <div id="p2-hud-avatar" class="w-8 h-8 rounded-full border-2 border-blue-500 bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                        <!-- Diisi JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Baris Info Singkat Giliran / Kejadian -->
+            <div class="mt-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-[11px] px-1">
+                <span id="turn-indicator" class="font-extrabold text-emerald-700 dark:text-emerald-400 truncate max-w-[44%]">Giliran: K. Robby</span>
+                <span id="event-banner" class="font-semibold opacity-80 truncate max-w-[54%] text-right">Monggo dikocok dadune!</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== FOOTNOTE STATIS & RUNNING TEXT ==================== -->
+    <footer style="background: var(--footer-bg);" class="w-full border-t border-slate-200/80 dark:border-slate-800 py-1 px-3 shrink-0 z-20">
+        <div class="max-w-[520px] mx-auto text-center">
+            <!-- Baris Pertama: Statis -->
+            <div class="text-[10px] sm:text-[11px] font-extrabold tracking-wide text-emerald-800 dark:text-emerald-300 leading-tight">
+                K. Robby N | wa. 082226769788
+            </div>
+            <!-- Baris Kedua: Running Text -->
+            <div class="marquee-container text-[10px] font-semibold opacity-80 leading-tight mt-0.5">
+                <div class="marquee-content">
+                    game dolanan ini dibuat oleh K. Robby N untuk Komunitas Jelajah Dua Alam -- J2A, mugi guyub rukun, aamiin &nbsp;&nbsp;✦&nbsp;&nbsp; game dolanan ini dibuat oleh K. Robby N untuk Komunitas Jelajah Dua Alam -- J2A, mugi guyub rukun, aamiin
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== MODAL KEMENANGAN ==================== -->
+    <div id="win-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="theme-card rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border-4 border-amber-400 animate-pop">
+            <div id="win-avatar-box" class="w-20 h-20 mx-auto mb-3 rounded-full border-4 border-amber-400 shadow-lg overflow-hidden flex items-center justify-center bg-amber-100">
+                <!-- Diisi Foto atau Maskot Pemenang -->
+            </div>
+            <div class="text-2xl mb-1">🏆</div>
+            <h2 id="win-title" class="font-game text-2xl font-bold mb-1">Sugeng, Menang!</h2>
+            <p id="win-subtitle" class="text-xs sm:text-sm font-semibold opacity-80 mb-5">Sampeyan tekan puncak kotak 100 luwih dhisik!</p>
+            <button onclick="resetGame()" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-game font-bold text-base shadow-lg hover:brightness-110 active:scale-95 transition">
+                <span id="lbl-play-again">🔄 Dolanan Maneh</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           0. EMBLEM LOGO J2A (SVG VECTOR DETAIL SESUAI LOGO KOMUNITAS JELAJAH 2 ALAM)
+           ===================================================================== */
+        const J2A_LOGO_SVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+            <defs>
+                <radialGradient id="cosmosGrad" cx="68%" cy="48%" r="48%">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="28%" stop-color="#cbd5e1"/>
+                    <stop offset="65%" stop-color="#334155"/>
+                    <stop offset="100%" stop-color="#050505"/>
+                </radialGradient>
+                <linearGradient id="earthGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#475569"/>
+                    <stop offset="45%" stop-color="#cbd5e1"/>
+                    <stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+                <linearGradient id="kerisBlade" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#94a3b8"/>
+                    <stop offset="50%" stop-color="#f8fafc"/>
+                    <stop offset="100%" stop-color="#475569"/>
+                </linearGradient>
+                <clipPath id="innerCircle">
+                    <circle cx="200" cy="200" r="134"/>
+                </clipPath>
+                <path id="topArc" d="M 52,200 A 148,148 0 1,1 348,200"/>
+                <path id="bottomArc" d="M 45,205 A 155,155 0 0,0 355,205"/>
+            </defs>
+
+            <!-- Bingkai Hitam & Lis Putih -->
+            <rect width="400" height="400" rx="28" fill="#09090b"/>
+            <rect x="8" y="8" width="384" height="384" rx="22" fill="none" stroke="#f8fafc" stroke-width="5"/>
+
+            <!-- Lingkaran Cincin Luar -->
+            <circle cx="200" cy="200" r="180" fill="#09090b" stroke="#e2e8f0" stroke-width="4"/>
+            <circle cx="200" cy="200" r="138" fill="#09090b" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6 4"/>
+
+            <!-- Teks Melingkar Atas & Bawah -->
+            <text fill="#f8fafc" font-family="Georgia, serif" font-weight="bold" font-size="25" letter-spacing="4">
+                <textPath href="#topArc" startOffset="50%" text-anchor="middle">KOMUNITAS</textPath>
+            </text>
+            <text fill="#f8fafc" font-family="Georgia, serif" font-weight="bold" font-size="23" letter-spacing="2.5">
+                <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">JELAJAH 2 ALAM</textPath>
+            </text>
+
+            <!-- Ornamen Samping Kiri & Kanan -->
+            <circle cx="38" cy="200" r="8" fill="#e2e8f0"/>
+            <circle cx="362" cy="200" r="8" fill="#e2e8f0"/>
+
+            <!-- Isi Lingkaran: Alam Bumi (Kiri) & Alam Kosmos Galaksi (Kanan) -->
+            <g clip-path="url(#innerCircle)">
+                <!-- Sisi Kiri: Pegunungan & Pura/Candi -->
+                <rect x="60" y="60" width="142" height="280" fill="url(#earthGrad)"/>
+                <!-- Awan -->
+                <ellipse cx="120" cy="95" rx="45" ry="14" fill="#f8fafc" opacity="0.85"/>
+                <!-- Gunung -->
+                <polygon points="65,220 115,120 165,220" fill="#334155"/>
+                <polygon points="105,220 155,110 205,220" fill="#1e293b"/>
+                <!-- Siluet Candi/Pura Bertingkat -->
+                <g fill="#0f172a" stroke="#e2e8f0" stroke-width="1">
+                    <rect x="112" y="218" width="44" height="28"/>
+                    <polygon points="106,218 134,202 162,218"/>
+                    <polygon points="110,204 134,189 158,204"/>
+                    <polygon points="115,191 134,177 153,191"/>
+                    <polygon points="120,179 134,166 148,179"/>
+                    <polygon points="126,167 134,154 142,167"/>
+                </g>
+                <!-- Pepohonan -->
+                <circle cx="92" cy="245" r="24" fill="#0f172a"/>
+                <circle cx="172" cy="248" r="22" fill="#0f172a"/>
+                <rect x="65" y="246" width="136" height="90" fill="#09090b"/>
+
+                <!-- Sisi Kanan: Galaksi Spiral & Bintang -->
+                <rect x="200" y="60" width="140" height="280" fill="url(#cosmosGrad)"/>
+                <!-- Spiral Galaksi -->
+                <g transform="translate(275, 185)" fill="none" stroke="#f8fafc" stroke-linecap="round">
+                    <circle cx="0" cy="0" r="10" fill="#ffffff" stroke="none"/>
+                    <path d="M0,0 C18,-22 48,-10 42,20 C35,52 -15,58 -40,30 C-62,4 -48,-45 -10,-55" stroke-width="3.5" opacity="0.9"/>
+                    <path d="M0,0 C-18,22 -48,10 -42,-20 C-35,-52 15,-58 40,-30" stroke-width="2.5" opacity="0.7"/>
+                </g>
+                <!-- Galaksi Kecil Bawah -->
+                <g transform="translate(292, 272) scale(0.45)" fill="none" stroke="#e2e8f0">
+                    <circle cx="0" cy="0" r="9" fill="#ffffff"/>
+                    <path d="M0,0 C20,-20 45,0 35,25 C20,45 -25,40 -35,10" stroke-width="4"/>
+                </g>
+                <!-- Bintang-bintang -->
+                <circle cx="235" cy="105" r="2.5" fill="#ffffff"/>
+                <circle cx="305" cy="115" r="2" fill="#ffffff"/>
+                <circle cx="225" cy="145" r="1.8" fill="#ffffff"/>
+                <circle cx="318" cy="225" r="2.2" fill="#ffffff"/>
+                <circle cx="242" cy="295" r="2" fill="#ffffff"/>
+            </g>
+
+            <!-- Keris Pusaka di Tengah Memisahkan Dua Alam -->
+            <g>
+                <!-- Bilah Keris Berkelok (Luk) -->
+                <path d="M 200,72 Q 191,105 204,132 Q 213,155 194,180 Q 186,205 206,230 Q 214,252 197,274 L 205,274 Q 222,250 212,226 Q 195,202 203,178 Q 221,152 210,128 Q 198,102 200,72 Z"
+                      fill="url(#kerisBlade)" stroke="#09090b" stroke-width="2"/>
+                <!-- Ganja & Hulu Keris -->
+                <path d="M 176,274 L 232,272 L 226,282 L 180,282 Z" fill="#cbd5e1" stroke="#09090b" stroke-width="2"/>
+                <path d="M 196,282 C 194,302 180,312 184,324 C 188,332 204,328 205,314 C 206,300 205,288 205,282 Z"
+                      fill="#94a3b8" stroke="#09090b" stroke-width="2"/>
+            </g>
+
+            <!-- Tipografi Tebal "J2A" di Tengah -->
+            <text x="200" y="256" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="68" fill="#ffffff" stroke="#09090b" stroke-width="5" paint-order="stroke">
+                J2A
+            </text>
+        </svg>`;
+
+        const J2A_LOGO_DATA_URI = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(J2A_LOGO_SVG.trim());
+        const UPLOADED_LOGO_FILE = "1000483795_2.jpg";
+
+        function applyLogoSource(srcUrl) {
+            const ids = ['header-logo-img', 'j2a-bg-img'];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.onerror = function() {
+                    this.onerror = null;
+                    this.src = J2A_LOGO_DATA_URI;
+                };
+                el.src = srcUrl;
+            });
+        }
+
+        function handleCustomLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                applyLogoSource(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* =====================================================================
+           0B. KOLEKSI PETUAH JAWA (KEBERSAMAAN & GOTONG ROYONG)
+           ===================================================================== */
+        const JAVA_QUOTES = [
+            {
+                jv: "“Rukun agawe santosa, crah agawe bubrah.”",
+                meaning: "Kerukunan menjadikan kuat dan sentosa, pertengkaran menjadikan hancur."
+            },
+            {
+                jv: "“Holopis kuntul baris, saiyeg saeka praya.”",
+                meaning: "Bergotong-royong melangkah bersama dengan satu tujuan yang mulia."
+            },
+            {
+                jv: "“Ana rembug ya dirembug, abot entheng dipikul bareng.”",
+                meaning: "Ada masalah dimusyawarahkan, berat maupun ringan dipikul bersama."
+            },
+            {
+                jv: "“Tepa slira, asah asih asuh marang sapadha-padha.”",
+                meaning: "Saling menghargai, mengasihi, dan membimbing antar sesama anggota."
+            },
+            {
+                jv: "“Guyub rukun saklawase, seduluran tanpa wates.”",
+                meaning: "Hidup rukun selamanya, menjalin persaudaraan tanpa batas."
+            }
+        ];
+
+        let currentQuoteIdx = 0;
+
+        function cycleJavaQuote() {
+            currentQuoteIdx = (currentQuoteIdx + 1) % JAVA_QUOTES.length;
+            const q = JAVA_QUOTES[currentQuoteIdx];
+            const hudQuoteEl = document.getElementById('hud-quote-text');
+            if (hudQuoteEl) hudQuoteEl.textContent = q.jv;
+        }
+
+        function updateBgOpacity(val) {
+            const layer = document.getElementById('j2a-bg-layer');
+            const label = document.getElementById('bg-opacity-val');
+            if (layer) layer.style.opacity = (val / 100).toFixed(2);
+            if (label) label.textContent = val + '%';
+        }
+
+        /* =====================================================================
+           1. KOLEKSI 5 KARAKTER MASKOT (SVG)
+           ===================================================================== */
+        const MASCOTS = [
+            {
+                id: 'hiker',
+                names: { jv: 'Pendaki J2A', id: 'Pendaki J2A', en: 'J2A Hiker' },
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                        <circle cx="32" cy="32" r="28" fill="#10b981" stroke="#fff" stroke-width="3"/>
+                        <path d="M16 48 C18 36, 46 36, 48 48" fill="#047857"/>
+                        <circle cx="32" cy="27" r="11" fill="#fde68a"/>
+                        <path d="M20 23 Q32 10 44 23 Z" fill="#d97706"/>
+                        <rect x="17" y="22" width="30" height="3" rx="1.5" fill="#92400e"/>
+                        <circle cx="28" cy="27" r="1.8" fill="#1e293b"/>
+                        <circle cx="36" cy="27" r="1.8" fill="#1e293b"/>
+                        <path d="M29 32 Q32 35 35 32" stroke="#1e293b" stroke-width="2" fill="none" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 'kancil',
+                names: { jv: 'Kancil', id: 'Kancil', en: 'Mouse Deer' },
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                        <circle cx="32" cy="32" r="28" fill="#f59e0b" stroke="#fff" stroke-width="3"/>
+                        <ellipse cx="22" cy="16" rx="4" ry="10" transform="rotate(-18 22 16)" fill="#b45309"/>
+                        <ellipse cx="42" cy="16" rx="4" ry="10" transform="rotate(18 42 16)" fill="#b45309"/>
+                        <circle cx="32" cy="34" r="14" fill="#fcd34d"/>
+                        <ellipse cx="32" cy="39" rx="7" ry="5" fill="#fef3c7"/>
+                        <circle cx="32" cy="37" r="2.5" fill="#1e293b"/>
+                        <circle cx="26" cy="31" r="2.2" fill="#1e293b"/>
+                        <circle cx="38" cy="31" r="2.2" fill="#1e293b"/>
+                      </svg>`
+            },
+            {
+                id: 'garuda',
+                names: { jv: 'Elang Jawa', id: 'Elang Jawa', en: 'Javan Eagle' },
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                        <circle cx="32" cy="32" r="28" fill="#3b82f6" stroke="#fff" stroke-width="3"/>
+                        <path d="M24 16 L32 8 L40 16 L36 22 L28 22 Z" fill="#f59e0b"/>
+                        <circle cx="32" cy="33" r="14" fill="#78350f"/>
+                        <path d="M22 33 Q32 24 42 33 Q32 46 22 33" fill="#fef3c7"/>
+                        <path d="M28 34 L36 34 L32 43 Z" fill="#f59e0b"/>
+                        <circle cx="26" cy="30" r="2.2" fill="#1e293b"/>
+                        <circle cx="38" cy="30" r="2.2" fill="#1e293b"/>
+                      </svg>`
+            },
+            {
+                id: 'macan',
+                names: { jv: 'Macan Tutul', id: 'Macan Tutul', en: 'Leopard' },
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                        <circle cx="32" cy="32" r="28" fill="#ec4899" stroke="#fff" stroke-width="3"/>
+                        <circle cx="20" cy="20" r="5" fill="#d97706"/>
+                        <circle cx="44" cy="20" r="5" fill="#d97706"/>
+                        <circle cx="32" cy="34" r="14" fill="#fbbf24"/>
+                        <circle cx="24" cy="26" r="1.5" fill="#78350f"/>
+                        <circle cx="40" cy="26" r="1.5" fill="#78350f"/>
+                        <ellipse cx="32" cy="39" rx="6" ry="4.5" fill="#fef3c7"/>
+                        <polygon points="29,37 35,37 32,40" fill="#be185d"/>
+                        <circle cx="26" cy="32" r="2.2" fill="#1e293b"/>
+                        <circle cx="38" cy="32" r="2.2" fill="#1e293b"/>
+                      </svg>`
+            },
+            {
+                id: 'penyu',
+                names: { jv: 'Kura-kura', id: 'Kura-kura', en: 'Explorer Turtle' },
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+                        <circle cx="32" cy="32" r="28" fill="#14b8a6" stroke="#fff" stroke-width="3"/>
+                        <ellipse cx="32" cy="37" rx="15" ry="11" fill="#065f46"/>
+                        <path d="M23 36 L32 30 L41 36 L37 43 L27 43 Z" fill="#34d399"/>
+                        <circle cx="32" cy="22" r="8" fill="#6ee7b7"/>
+                        <circle cx="29" cy="21" r="1.8" fill="#1e293b"/>
+                        <circle cx="35" cy="21" r="1.8" fill="#1e293b"/>
+                      </svg>`
+            }
+        ];
+
+        /* =====================================================================
+           2. KAMUS MULTIBAHASA (JAWA DEFAULT, INDONESIA, ENGLISH)
+           ===================================================================== */
+        const I18N = {
+            jv: {
+                subtitleAi: "Musuh Komputer (AI)",
+                subtitlePvp: "Dolanan 2 Wong (Lokal)",
+                settingsBtn: "Atur",
+                modalTitle: "Pengaturan Dolanan & Pemain",
+                gameMode: "Mode Dolanan",
+                modeAi: "Musuh Komputer",
+                modePvp: "2 Wong (Lokal)",
+                p1Setup: "🔴 Pemain 1",
+                p2Setup: "🔵 Pemain 2 / AI",
+                uploadPhoto: "Unggah Foto",
+                mascotLabel: "Pilih Maskot Pion:",
+                soundOn: "Swara: Urip",
+                soundOff: "Swara: Mati",
+                resetBtn: "Baleni Game",
+                boxLabel: "Kotak",
+                rollBtn: "KOCOK",
+                turnPrefix: "Giliran:",
+                readyMsg: "Monggo dikocok dadune!",
+                rollingMsg: "Ngocok dadu...",
+                aiRollingMsg: "Komputer ngocok dadu...",
+                gotDice: "oleh angka",
+                bounceMsg: "Kelewat 100! Mundur maneh...",
+                ladderMsg: "Munggah ondo! ({from} → {to})",
+                snakeMsg: "Dicokot ula! ({from} → {to})",
+                extraSix: "Angka 6! Kocok maneh!",
+                aiExtraSix: "Angka 6! Komputer kocok maneh...",
+                winTitle: "Sugeng, {name} Menang!",
+                winSub: "Tekan puncak kotak 100 luwih dhisik! Guyub rukun J2A!",
+                playAgain: "🔄 Dolanan Maneh",
+                defaultP2Ai: "Komputer J2A",
+                defaultP2Human: "Sedulur J2A"
+            },
+            id: {
+                subtitleAi: "Lawan Komputer (AI)",
+                subtitlePvp: "Mode 2 Pemain (Lokal)",
+                settingsBtn: "Atur",
+                modalTitle: "Pengaturan Permainan & Pemain",
+                gameMode: "Mode Permainan",
+                modeAi: "Lawan Komputer",
+                modePvp: "2 Pemain (Lokal)",
+                p1Setup: "🔴 Pemain 1",
+                p2Setup: "🔵 Pemain 2 / AI",
+                uploadPhoto: "Unggah Foto",
+                mascotLabel: "Pilih Maskot Pion:",
+                soundOn: "Suara: Hidup",
+                soundOff: "Suara: Mati",
+                resetBtn: "Ulangi Game",
+                boxLabel: "Kotak",
+                rollBtn: "KOCOK",
+                turnPrefix: "Giliran:",
+                readyMsg: "Silakan kocok dadu!",
+                rollingMsg: "Mengocok dadu...",
+                aiRollingMsg: "Komputer mengocok dadu...",
+                gotDice: "dapat angka",
+                bounceMsg: "Melebihi 100! Memantul mundur...",
+                ladderMsg: "Naik tangga! ({from} → {to})",
+                snakeMsg: "Digigit ular! ({from} → {to})",
+                extraSix: "Angka 6! Kocok lagi!",
+                aiExtraSix: "Angka 6! Komputer kocok lagi...",
+                winTitle: "Selamat, {name} Menang!",
+                winSub: "Berhasil mencapai puncak kotak 100 lebih dulu!",
+                playAgain: "🔄 Main Lagi",
+                defaultP2Ai: "Komputer J2A",
+                defaultP2Human: "Pemain 2"
+            },
+            en: {
+                subtitleAi: "Vs Computer (AI)",
+                subtitlePvp: "2 Players (Local)",
+                settingsBtn: "Setup",
+                modalTitle: "Game & Player Settings",
+                gameMode: "Game Mode",
+                modeAi: "Vs Computer",
+                modePvp: "2 Players (Local)",
+                p1Setup: "🔴 Player 1",
+                p2Setup: "🔵 Player 2 / AI",
+                uploadPhoto: "Upload Photo",
+                mascotLabel: "Choose Board Mascot:",
+                soundOn: "Sound: On",
+                soundOff: "Sound: Off",
+                resetBtn: "Reset Game",
+                boxLabel: "Tile",
+                rollBtn: "ROLL",
+                turnPrefix: "Turn:",
+                readyMsg: "Tap roll to start!",
+                rollingMsg: "Rolling dice...",
+                aiRollingMsg: "Computer rolling...",
+                gotDice: "rolled",
+                bounceMsg: "Over 100! Bouncing back...",
+                ladderMsg: "Climbed ladder! ({from} → {to})",
+                snakeMsg: "Bitten by snake! ({from} → {to})",
+                extraSix: "Rolled a 6! Bonus roll!",
+                aiExtraSix: "Rolled a 6! AI rolls again...",
+                winTitle: "Congrats, {name} Wins!",
+                winSub: "Reached tile 100 first! Stay united J2A!",
+                playAgain: "🔄 Play Again",
+                defaultP2Ai: "Computer J2A",
+                defaultP2Human: "Player 2"
+            }
+        };
+
+        /* =====================================================================
+           3. KONFIGURASI PAPAN ULAR & TANGGA
+           ===================================================================== */
+        const LADDERS = {
+            4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 62: 81, 74: 92
+        };
+
+        const SNAKES = {
+            27: 5, 40: 3, 43: 18, 54: 31, 66: 45, 76: 58, 89: 53, 99: 41
+        };
+
+        /* =====================================================================
+           4. STATE PERMAINAN & PEMAIN
+           ===================================================================== */
+        let currentLang = 'jv';
+        let isDarkMode = false;
+        let gameMode = 'ai';
+        let currentPlayer = 1;
+        let isAnimating = false;
+        let isGameOver = false;
+        let soundEnabled = true;
+        let synth = null;
+
+        const players = {
+            1: {
+                name: 'K. Robby',
+                pos: 1,
+                photo: null,
+                mascotId: 'hiker'
+            },
+            2: {
+                name: 'Komputer J2A',
+                pos: 1,
+                photo: null,
+                mascotId: 'kancil'
+            }
+        };
+
+        /* =====================================================================
+           5. SISTEM AUDIO SINTESIS (TONE.JS)
+           ===================================================================== */
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                if (type === 'roll') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                    synth.triggerAttackRelease("E5", "32n", now + 0.06);
+                    synth.triggerAttackRelease("G5", "32n", now + 0.12);
+                } else if (type === 'step') {
+                    synth.triggerAttackRelease("A4", "64n", now);
+                } else if (type === 'ladder') {
+                    ["C4", "E4", "G4", "B4", "C5"].forEach((n, i) => synth.triggerAttackRelease(n, "16n", now + i * 0.07));
+                } else if (type === 'snake') {
+                    ["G4", "F#4", "F4", "E4", "D4", "C4"].forEach((n, i) => synth.triggerAttackRelease(n, "16n", now + i * 0.07));
+                } else if (type === 'win') {
+                    ["C5", "E5", "G5", "C6"].forEach((n, i) => synth.triggerAttackRelease(n, "8n", now + i * 0.12));
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const t = I18N[currentLang];
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('lbl-sound').textContent = soundEnabled ? t.soundOn : t.soundOff;
+        }
+
+        /* =====================================================================
+           6. TEMA LIGHT / DARK & MULTIBAHASA
+           ===================================================================== */
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            document.documentElement.classList.toggle('dark', isDarkMode);
+            document.getElementById('theme-icon').textContent = isDarkMode ? '☀️' : '🌙';
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            const t = I18N[lang];
+
+            document.getElementById('header-mode-subtitle').textContent = gameMode === 'ai' ? t.subtitleAi : t.subtitlePvp;
+            document.getElementById('lbl-settings-btn').textContent = t.settingsBtn;
+            document.getElementById('lbl-modal-title').innerHTML = `<span>🎮</span> ${t.modalTitle}`;
+            document.getElementById('lbl-game-mode').textContent = t.gameMode;
+            document.getElementById('lbl-mode-ai').textContent = t.modeAi;
+            document.getElementById('lbl-mode-pvp').textContent = t.modePvp;
+            document.getElementById('lbl-p1-setup').textContent = t.p1Setup;
+            document.getElementById('lbl-p2-setup').textContent = t.p2Setup;
+            document.getElementById('lbl-upload-1').textContent = t.uploadPhoto;
+            document.getElementById('lbl-upload-2').textContent = t.uploadPhoto;
+            document.getElementById('lbl-mascot-1').textContent = t.mascotLabel;
+            document.getElementById('lbl-mascot-2').textContent = t.mascotLabel;
+            document.getElementById('lbl-sound').textContent = soundEnabled ? t.soundOn : t.soundOff;
+            document.getElementById('lbl-reset').textContent = t.resetBtn;
+            document.getElementById('lbl-pos-1').textContent = t.boxLabel;
+            document.getElementById('lbl-pos-2').textContent = t.boxLabel;
+            document.getElementById('lbl-roll-btn').textContent = t.rollBtn;
+            document.getElementById('lbl-play-again').textContent = t.playAgain;
+
+            if (!isAnimating && !isGameOver) {
+                document.getElementById('event-banner').textContent = t.readyMsg;
+            }
+            updateTurnUI();
+            renderMascotSelectors();
+        }
+
+        /* =====================================================================
+           7. PENGATURAN PEMAIN: NAMA, FOTO PROFIL & 5 MASKOT
+           ===================================================================== */
+        function toggleSettingsPanel() {
+            const panel = document.getElementById('settings-panel');
+            const backdrop = document.getElementById('settings-backdrop');
+            const isHidden = panel.classList.contains('hidden');
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                backdrop.classList.remove('hidden');
+            } else {
+                closeSettingsPanel();
+            }
+        }
+
+        function closeSettingsPanel() {
+            document.getElementById('settings-panel').classList.add('hidden');
+            document.getElementById('settings-backdrop').classList.add('hidden');
+        }
+
+        function updatePlayerName(playerNum, val) {
+            const trimmed = val.trim();
+            players[playerNum].name = trimmed || (playerNum === 1 ? 'Pemain 1' : 'Pemain 2');
+            document.getElementById(`p${playerNum}-hud-name`).textContent = players[playerNum].name;
+            updateTurnUI();
+        }
+
+        function handlePhotoUpload(playerNum, event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                players[playerNum].photo = e.target.result;
+                syncPlayerVisuals();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function selectMascot(playerNum, mascotId) {
+            players[playerNum].mascotId = mascotId;
+            syncPlayerVisuals();
+            renderMascotSelectors();
+        }
+
+        function getMascotSvg(mascotId) {
+            const found = MASCOTS.find(m => m.id === mascotId) || MASCOTS[0];
+            return found.svg;
+        }
+
+        function syncPlayerVisuals() {
+            [1, 2].forEach(num => {
+                const p = players[num];
+                const mascotSvg = getMascotSvg(p.mascotId);
+
+                document.getElementById(`token-${num}`).innerHTML = mascotSvg;
+
+                const avatarHtml = p.photo
+                    ? `<img src="${p.photo}" alt="${p.name}" class="w-full h-full object-cover">`
+                    : mascotSvg;
+
+                document.getElementById(`p${num}-hud-avatar`).innerHTML = avatarHtml;
+                document.getElementById(`preview-photo-${num}`).innerHTML = avatarHtml;
+                document.getElementById(`p${num}-hud-name`).textContent = p.name;
+            });
+        }
+
+        function renderMascotSelectors() {
+            [1, 2].forEach(num => {
+                const grid = document.getElementById(`mascot-grid-${num}`);
+                grid.innerHTML = '';
+                MASCOTS.forEach(m => {
+                    const isSelected = players[num].mascotId === m.id;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.onclick = () => selectMascot(num, m.id);
+                    btn.className = `p-1.5 rounded-xl border-2 flex flex-col items-center gap-0.5 transition ${
+                        isSelected
+                            ? (num === 1 ? 'border-red-500 bg-red-500/15 scale-105' : 'border-blue-500 bg-blue-500/15 scale-105')
+                            : 'border-transparent bg-slate-200/50 dark:bg-slate-800/70 opacity-75 hover:opacity-100'
+                    }`;
+                    btn.innerHTML = `
+                        <div class="w-7 h-7">${m.svg}</div>
+                        <span class="text-[8.5px] font-bold truncate w-full text-center">${m.names[currentLang]}</span>
+                    `;
+                    grid.appendChild(btn);
+                });
+            });
+        }
+
+        /* =====================================================================
+           8. PEMBUATAN PAPAN & GRAFIK ULAR TANGGA (SVG)
+           ===================================================================== */
+        function getTileCoords(tileNum) {
+            const zeroIdx = tileNum - 1;
+            const rowFromBottom = Math.floor(zeroIdx / 10);
+            const colInRow = zeroIdx % 10;
+            const col = (rowFromBottom % 2 === 0) ? colInRow : (9 - colInRow);
+            const rowFromTop = 9 - rowFromBottom;
+            return {
+                col,
+                row: rowFromTop,
+                cx: (col + 0.5) * 100,
+                cy: (rowFromTop + 0.5) * 100
+            };
+        }
+
+        function buildBoard() {
+            const gridEl = document.getElementById('board-grid');
+            gridEl.innerHTML = '';
+
+            for (let r = 0; r < 10; r++) {
+                const rowFromBottom = 9 - r;
+                for (let c = 0; c < 10; c++) {
+                    const colInRow = (rowFromBottom % 2 === 0) ? c : (9 - c);
+                    const tileNum = rowFromBottom * 10 + colInRow + 1;
+
+                    const tile = document.createElement('div');
+                    tile.className = `tile ${(tileNum % 2 === 0) ? 'tile-even' : 'tile-odd'}`;
+                    if (tileNum === 1) tile.classList.add('tile-start');
+                    if (tileNum === 100) tile.classList.add('tile-finish');
+
+                    tile.innerHTML = `<span>${tileNum === 1 ? '1🚩' : (tileNum === 100 ? '100👑' : tileNum)}</span>`;
+                    gridEl.appendChild(tile);
+                }
+            }
+            drawSnakesAndLadders();
+        }
+
+        function drawSnakesAndLadders() {
+            const svg = document.getElementById('overlay-svg');
+            svg.innerHTML = '';
+
+            // Gambar Tangga
+            Object.entries(LADDERS).forEach(([startStr, end]) => {
+                const p1 = getTileCoords(parseInt(startStr));
+                const p2 = getTileCoords(end);
+                const dx = p2.cx - p1.cx;
+                const dy = p2.cy - p1.cy;
+                const len = Math.hypot(dx, dy);
+                const nx = (-dy / len) * 15;
+                const ny = (dx / len) * 15;
+
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('opacity', '0.92');
+
+                const rail1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                rail1.setAttribute('x1', p1.cx + nx); rail1.setAttribute('y1', p1.cy + ny);
+                rail1.setAttribute('x2', p2.cx + nx); rail1.setAttribute('y2', p2.cy + ny);
+                rail1.setAttribute('stroke', '#92400e'); rail1.setAttribute('stroke-width', '8');
+                rail1.setAttribute('stroke-linecap', 'round');
+
+                const rail2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                rail2.setAttribute('x1', p1.cx - nx); rail2.setAttribute('y1', p1.cy - ny);
+                rail2.setAttribute('x2', p2.cx - nx); rail2.setAttribute('y2', p2.cy - ny);
+                rail2.setAttribute('stroke', '#92400e'); rail2.setAttribute('stroke-width', '8');
+                rail2.setAttribute('stroke-linecap', 'round');
+
+                const steps = Math.floor(len / 34);
+                for (let i = 1; i < steps; i++) {
+                    const t = i / steps;
+                    const rx = p1.cx + dx * t;
+                    const ry = p1.cy + dy * t;
+                    const rung = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    rung.setAttribute('x1', rx + nx); rung.setAttribute('y1', ry + ny);
+                    rung.setAttribute('x2', rx - nx); rung.setAttribute('y2', ry - ny);
+                    rung.setAttribute('stroke', '#f59e0b'); rung.setAttribute('stroke-width', '6');
+                    rung.setAttribute('stroke-linecap', 'round');
+                    g.appendChild(rung);
+                }
+
+                g.appendChild(rail1);
+                g.appendChild(rail2);
+                svg.appendChild(g);
+            });
+
+            // Gambar Ular
+            const palettes = [
+                { body: '#ef4444', stripe: '#fca5a5' },
+                { body: '#8b5cf6', stripe: '#ddd6fe' },
+                { body: '#059669', stripe: '#6ee7b7' },
+                { body: '#ea580c', stripe: '#fed7aa' }
+            ];
+
+            Object.entries(SNAKES).forEach(([headStr, tail], idx) => {
+                const h = getTileCoords(parseInt(headStr));
+                const t = getTileCoords(tail);
+                const col = palettes[idx % palettes.length];
+
+                const dx = t.cx - h.cx;
+                const dy = t.cy - h.cy;
+                const len = Math.hypot(dx, dy);
+                const nx = (-dy / len) * 34;
+                const ny = (dx / len) * 34;
+
+                const c1x = h.cx + dx * 0.33 + nx;
+                const c1y = h.cy + dy * 0.33 + ny;
+                const c2x = h.cx + dx * 0.66 - nx;
+                const c2y = h.cy + dy * 0.66 - ny;
+
+                const dPath = `M ${h.cx} ${h.cy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${t.cx} ${t.cy}`;
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+
+                const body = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                body.setAttribute('d', dPath);
+                body.setAttribute('fill', 'none');
+                body.setAttribute('stroke', col.body);
+                body.setAttribute('stroke-width', '14');
+                body.setAttribute('stroke-linecap', 'round');
+
+                const stripe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                stripe.setAttribute('d', dPath);
+                stripe.setAttribute('fill', 'none');
+                stripe.setAttribute('stroke', col.stripe);
+                stripe.setAttribute('stroke-width', '5');
+                stripe.setAttribute('stroke-dasharray', '9 12');
+                stripe.setAttribute('stroke-linecap', 'round');
+
+                const head = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                head.setAttribute('cx', h.cx); head.setAttribute('cy', h.cy);
+                head.setAttribute('r', '14'); head.setAttribute('fill', col.body);
+
+                const eye1 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                eye1.setAttribute('cx', h.cx - 4); eye1.setAttribute('cy', h.cy - 3);
+                eye1.setAttribute('r', '3'); eye1.setAttribute('fill', '#ffffff');
+
+                const eye2 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                eye2.setAttribute('cx', h.cx + 4); eye2.setAttribute('cy', h.cy - 3);
+                eye2.setAttribute('r', '3'); eye2.setAttribute('fill', '#ffffff');
+
+                g.appendChild(body);
+                g.appendChild(stripe);
+                g.appendChild(head);
+                g.appendChild(eye1);
+                g.appendChild(eye2);
+                svg.appendChild(g);
+            });
+        }
+
+        /* =====================================================================
+           9. PERGERAKAN PION & DADU 3D
+           ===================================================================== */
+        function updateTokenPositions() {
+            const c1 = getTileCoords(players[1].pos);
+            const c2 = getTileCoords(players[2].pos);
+            const t1 = document.getElementById('token-1');
+            const t2 = document.getElementById('token-2');
+
+            const sameTile = players[1].pos === players[2].pos;
+            const off1 = sameTile ? -1.4 : 0;
+            const off2 = sameTile ? 1.4 : 0;
+
+            t1.style.left = `calc(${c1.col * 10 + 0.7}% + ${off1}%)`;
+            t1.style.top = `calc(${c1.row * 10 + 0.7}% + ${off1}%)`;
+
+            t2.style.left = `calc(${c2.col * 10 + 0.7}% + ${off2}%)`;
+            t2.style.top = `calc(${c2.row * 10 + 0.7}% + ${off2}%)`;
+
+            document.getElementById('p1-pos').textContent = players[1].pos;
+            document.getElementById('p2-pos').textContent = players[2].pos;
+        }
+
+        const DICE_ROTATIONS = {
+            1: 'rotateX(0deg) rotateY(0deg)',
+            2: 'rotateX(0deg) rotateY(-90deg)',
+            3: 'rotateX(0deg) rotateY(-180deg)',
+            4: 'rotateX(0deg) rotateY(90deg)',
+            5: 'rotateX(-90deg) rotateY(0deg)',
+            6: 'rotateX(90deg) rotateY(0deg)'
+        };
+
+        function setDiceFace(val) {
+            const cube = document.getElementById('dice-cube');
+            cube.classList.remove('rolling');
+            cube.style.transform = DICE_ROTATIONS[val];
+        }
+
+        const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+        /* =====================================================================
+           10. ALUR LOGIKA PERMAINAN & GILIRAN
+           ===================================================================== */
+        function setGameMode(mode) {
+            gameMode = mode;
+            const t = I18N[currentLang];
+            const aiBtn = document.getElementById('mode-ai-btn');
+            const pvpBtn = document.getElementById('mode-pvp-btn');
+
+            if (mode === 'ai') {
+                aiBtn.className = "py-2 px-2.5 rounded-xl text-xs font-bold border-2 border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition";
+                pvpBtn.className = "py-2 px-2.5 rounded-xl text-xs font-bold border-2 border-transparent theme-subpanel opacity-80 flex items-center justify-center gap-1.5 transition";
+                document.getElementById('header-mode-subtitle').textContent = t.subtitleAi;
+                if (players[2].name === I18N.jv.defaultP2Human || players[2].name === I18N.id.defaultP2Human || players[2].name === I18N.en.defaultP2Human) {
+                    players[2].name = t.defaultP2Ai;
+                    document.getElementById('input-name-2').value = players[2].name;
+                }
+            } else {
+                pvpBtn.className = "py-2 px-2.5 rounded-xl text-xs font-bold border-2 border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition";
+                aiBtn.className = "py-2 px-2.5 rounded-xl text-xs font-bold border-2 border-transparent theme-subpanel opacity-80 flex items-center justify-center gap-1.5 transition";
+                document.getElementById('header-mode-subtitle').textContent = t.subtitlePvp;
+                if (players[2].name === I18N.jv.defaultP2Ai || players[2].name === I18N.id.defaultP2Ai || players[2].name === I18N.en.defaultP2Ai) {
+                    players[2].name = t.defaultP2Human;
+                    document.getElementById('input-name-2').value = players[2].name;
+                }
+            }
+            syncPlayerVisuals();
+            resetGame();
+        }
+
+        function updateTurnUI() {
+            const t = I18N[currentLang];
+            const p1Card = document.getElementById('p1-card');
+            const p2Card = document.getElementById('p2-card');
+            const p1Dot = document.getElementById('p1-turn-dot');
+            const p2Dot = document.getElementById('p2-turn-dot');
+            const turnText = document.getElementById('turn-indicator');
+            const btnRoll = document.getElementById('btn-roll');
+
+            const activeName = players[currentPlayer].name;
+            turnText.textContent = `${t.turnPrefix} ${activeName}`;
+
+            if (currentPlayer === 1) {
+                p1Card.className = "flex-1 min-w-0 flex items-center gap-1.5 p-1.5 rounded-xl border-2 border-red-500 bg-red-500/10 transition-all";
+                p2Card.className = "flex-1 min-w-0 flex items-center justify-end gap-1.5 p-1.5 rounded-xl border-2 border-transparent opacity-60 transition-all text-right";
+                p1Dot.classList.remove('hidden');
+                p2Dot.classList.add('hidden');
+                btnRoll.disabled = isAnimating || isGameOver;
+            } else {
+                p2Card.className = "flex-1 min-w-0 flex items-center justify-end gap-1.5 p-1.5 rounded-xl border-2 border-blue-500 bg-blue-500/10 transition-all text-right";
+                p1Card.className = "flex-1 min-w-0 flex items-center gap-1.5 p-1.5 rounded-xl border-2 border-transparent opacity-60 transition-all";
+                p2Dot.classList.remove('hidden');
+                p1Dot.classList.add('hidden');
+                btnRoll.disabled = isAnimating || isGameOver || (gameMode === 'ai');
+            }
+        }
+
+        async function handleRollClick() {
+            if (isAnimating || isGameOver) return;
+            if (gameMode === 'ai' && currentPlayer === 2) return;
+            await executeTurn();
+        }
+
+        async function executeTurn() {
+            const t = I18N[currentLang];
+            isAnimating = true;
+            updateTurnUI();
+
+            const activeP = players[currentPlayer];
+            const tokenEl = document.getElementById(`token-${currentPlayer}`);
+            const bannerEl = document.getElementById('event-banner');
+
+            playSound('roll');
+            document.getElementById('dice-cube').classList.add('rolling');
+            bannerEl.textContent = (gameMode === 'ai' && currentPlayer === 2) ? t.aiRollingMsg : t.rollingMsg;
+
+            await sleep(600);
+            const diceVal = Math.floor(Math.random() * 6) + 1;
+            setDiceFace(diceVal);
+            bannerEl.textContent = `${activeP.name} ${t.gotDice} ${diceVal}!`;
+            await sleep(250);
+
+            let targetPos = activeP.pos + diceVal;
+            if (targetPos <= 100) {
+                for (let step = activeP.pos + 1; step <= targetPos; step++) {
+                    activeP.pos = step;
+                    tokenEl.classList.add('hopping');
+                    playSound('step');
+                    updateTokenPositions();
+                    await sleep(170);
+                    tokenEl.classList.remove('hopping');
+                }
+            } else {
+                const excess = targetPos - 100;
+                const finalPos = 100 - excess;
+                bannerEl.textContent = t.bounceMsg;
+                for (let step = activeP.pos + 1; step <= 100; step++) {
+                    activeP.pos = step;
+                    playSound('step');
+                    updateTokenPositions();
+                    await sleep(140);
+                }
+                for (let step = 99; step >= finalPos; step--) {
+                    activeP.pos = step;
+                    playSound('step');
+                    updateTokenPositions();
+                    await sleep(140);
+                }
+            }
+
+            await sleep(180);
+
+            if (LADDERS[activeP.pos]) {
+                const fromPos = activeP.pos;
+                const dest = LADDERS[fromPos];
+                bannerEl.textContent = t.ladderMsg.replace('{from}', fromPos).replace('{to}', dest);
+                playSound('ladder');
+                tokenEl.classList.add('hopping');
+                activeP.pos = dest;
+                updateTokenPositions();
+                await sleep(450);
+                tokenEl.classList.remove('hopping');
+            } else if (SNAKES[activeP.pos]) {
+                const fromPos = activeP.pos;
+                const dest = SNAKES[fromPos];
+                bannerEl.textContent = t.snakeMsg.replace('{from}', fromPos).replace('{to}', dest);
+                playSound('snake');
+                activeP.pos = dest;
+                updateTokenPositions();
+                await sleep(450);
+            }
+
+            if (activeP.pos === 100) {
+                isGameOver = true;
+                isAnimating = false;
+                playSound('win');
+                showWinModal(activeP);
+                return;
+            }
+
+            if (diceVal === 6) {
+                bannerEl.textContent = (gameMode === 'ai' && currentPlayer === 2) ? t.aiExtraSix : t.extraSix;
+                isAnimating = false;
+                updateTurnUI();
+                if (gameMode === 'ai' && currentPlayer === 2) {
+                    await sleep(750);
+                    await executeTurn();
+                }
+                return;
+            }
+
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            isAnimating = false;
+            updateTurnUI();
+
+            if (gameMode === 'ai' && currentPlayer === 2 && !isGameOver) {
+                await sleep(700);
+                await executeTurn();
+            }
+        }
+
+        function showWinModal(winnerObj) {
+            const t = I18N[currentLang];
+            document.getElementById('win-title').textContent = t.winTitle.replace('{name}', winnerObj.name);
+            document.getElementById('win-subtitle').textContent = t.winSub;
+
+            const avatarBox = document.getElementById('win-avatar-box');
+            avatarBox.innerHTML = winnerObj.photo
+                ? `<img src="${winnerObj.photo}" alt="${winnerObj.name}" class="w-full h-full object-cover">`
+                : getMascotSvg(winnerObj.mascotId);
+
+            document.getElementById('win-modal').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            const t = I18N[currentLang];
+            players[1].pos = 1;
+            players[2].pos = 1;
+            currentPlayer = 1;
+            isAnimating = false;
+            isGameOver = false;
+
+            document.getElementById('win-modal').classList.add('hidden');
+            document.getElementById('event-banner').textContent = t.readyMsg;
+            setDiceFace(1);
+            updateTokenPositions();
+            updateTurnUI();
+        }
+
+        /* =====================================================================
+           11. INISIALISASI SAAT HALAMAN DIMUAT
+           ===================================================================== */
+        window.onload = function() {
+            // Pasang foto logo yang diunggah (1000483795_2.jpg) ke Header dan Background
+            applyLogoSource(UPLOADED_LOGO_FILE);
+
+            buildBoard();
+            renderMascotSelectors();
+            syncPlayerVisuals();
+            changeLanguage('jv'); // Set default bahasa Jawa
+            updateTokenPositions();
+            setDiceFace(1);
+            updateTurnUI();
+        };
+    </script>
+</body>
+</html>
+```
